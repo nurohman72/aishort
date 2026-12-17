@@ -55,6 +55,11 @@ NurClipper is a web-based automation platform that transforms long YouTube video
 - FFmpeg must be in PATH or in project root
 - Output dirs: `videos_podcast/`, `clips_output/`
 
+### Downloader
+- Jangan paksa `extractor_args: youtube:player_client` — biarkan yt-dlp memilih client default (pemaksaan `web`/`android` membuat format kosong → "Requested format is not available")
+- Error transient (403/429/5xx/timeout) wajib di-retry dengan backoff: `retry_sleep_functions` di opts + loop retry 3x (10s → 20s) di `unduh_video_youtube()`, dikenali via `KUNCI_ERROR_SEMENTARA`
+- Error non-transient (format tidak tersedia, dsb.) gagal cepat tanpa jeda
+
 ### Frontend
 - Vanilla JS SPA with client-side routing
 - SSE for real-time log streaming (`/api/logs/stream`)

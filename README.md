@@ -8,6 +8,7 @@
 
 | Versi | Tanggal | Perubahan Utama |
 |-------|---------|-----------------|
+| **2.4.1** | December 2026 | Fix download "Requested format is not available" (hapus `player_client` paksa), retry otomatis error transient 403/429 dengan backoff |
 | **2.4.0** | August 2026 | Auto-check & update yt-dlp (notifikasi startup + tombol di Pengaturan), fix download HTTP 403, fix exit code tahap download |
 | **2.3.0** | July 2026 | Facebook Reels upload (Resumable Upload API), cleanup unused files |
 | **2.2.0** | June 2026 | Pipeline auto-recovery, error handling overhaul, reset API, periodic stale cleanup, safety improvements |
@@ -404,6 +405,36 @@ pip install -r requirements.txt
 
 # 📝 Perubahan & Update Terbaru
 
+## Version 2.4.1 (December 2026)
+
+### 🔧 Perbaikan Bug
+
+#### Bug #1: Download gagal "Requested format is not available"
+- **Gejala**: `ERROR: [youtube] <ID>: Requested format is not available. Use --list-formats for a list of available formats` → tahap download exit code 1
+- **Penyebab**: `download_youtube.py` memaksa `extractor_args: youtube:player_client=['web','android']`. Client `android` format-nya dilewati YouTube (eksperimen SABR-only) dan client `web` tidak menghasilkan format → yang tersisa hanya storyboard gambar, sehingga selector format (`bestvideo+bestaudio/best`) tidak cocok
+- **Solusi**: Hapus pemaksaan `player_client` dan biarkan yt-dlp memilih client default (sudah termasuk fallback multi-client)
+
+#### Bug #2: Download gagal `HTTP Error 403: Forbidden` di tengah transfer
+- **Gejala**: Download berjalan sampai beberapa persen lalu `ERROR: unable to download video data: HTTP Error 403: Forbidden`
+- **Penyebab**: 403 dari Google bersifat **transient** (URL streaming kedaluwarsa / rate-limit), tapi `retries` di yt-dlp dijalankan tanpa jeda (`retry_sleep_functions` tidak diisi) dan loop app hanya mengulang saat cookies dipakai → satu kali gagal langsung exit
+- **Solusi**:
+  - `retry_sleep_functions` eksponensial (1s → 30s) untuk `http`, `fragment`, dan `extractor`
+  - `retries` 3 → 4, tambah `extractor_retries: 3`
+  - Retry tingkat app maksimal **3 percobaan** dengan jeda 10s → 20s; tiap percobaan ekstraksi ulang sehingga mendapat URL streaming baru
+  - Error non-transient (format tidak tersedia, dsb.) tetap gagal cepat tanpa jeda
+
+### 📄 File yang Dimodifikasi
+
+| File | Perubahan |
+|------|-----------|
+| `download_youtube.py` | Hapus `player_client` paksa, `retry_sleep_functions`, loop retry 3x dengan backoff, `KUNCI_ERROR_SEMENTARA` |
+
+### ⚠️ Catatan Penting
+
+1. **Tanpa restart server**: tahap download dijalankan sebagai subprocess, jadi perubahan langsung aktif — cukup klik ulang tahap Download.
+2. **Progress bar**: saat retry, progress download kembali ke 0% karena file diunduh ulang (part file lama tetap dipakai untuk resume).
+3. **cookies.txt opsional**: video age-restricted tetap butuh `cookies.txt` berisi cookie login YouTube.
+
 ## Version 2.4.0 (August 2026)
 
 ### 🎯 Fitur Baru
@@ -689,5 +720,5 @@ MIT License - lihat [LICENSE](LICENSE) file untuk detail.
 
 **NurClipper** - Automate Your YouTube Shorts Creation 🚀
 
-*Terakhir diperbarui: July 2026*
-*Version: 2.3.0*
+*Terakhir diperbarui: December 2026*
+*Version: 2.4.1*

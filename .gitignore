@@ -10,6 +10,7 @@ environment.txt
 token.pickle
 temp_req.txt
 cookies.txt
+cookies.txt.bak
 database_konten.db
 config.json
 *.db

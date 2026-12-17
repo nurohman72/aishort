@@ -14,8 +14,19 @@ from yt_dlp import YoutubeDL
 
 import re
 import shutil
+import time
 
 COOKIE_LOGIN_NAMES = ('SID', 'HSID', 'SSID', 'LOGIN_INFO')
+
+KUNCI_ERROR_SEMENTARA = (
+    '403', '429', '408', '500', '502', '503', '504',
+    'timed out', 'timeout', 'temporarily unavailable',
+    'unable to download video data', 'connection', 'incomplete read',
+)
+
+
+def jeda_retry(n):
+    return min(2 ** n, 30)
 
 
 def cookies_punya_login(path='cookies.txt'):
@@ -42,9 +53,14 @@ def buat_opts(folder_tujuan, hook, pakai_cookies):
         'progress_hooks': [hook],
         'quiet': True,       # Matikan output bawaan yt-dlp agar tidak berisik
         'no_warnings': True,
-        'retries': 3,
-        'fragment_retries': 3,
-        'extractor_args': {'youtube': {'player_client': ['web', 'android']}},
+        'retries': 4,
+        'fragment_retries': 4,
+        'extractor_retries': 3,
+        'retry_sleep_functions': {
+            'http': jeda_retry,
+            'fragment': jeda_retry,
+            'extractor': jeda_retry,
+        },
     }
     if not shutil.which('deno') and shutil.which('node'):
         opts['js_runtimes'] = {'node': {}}
@@ -100,24 +116,35 @@ def unduh_video_youtube(url_video, folder_tujuan="downloads"):
     print("PROGRESS_DOWNLOAD|0.0|—|—|—", flush=True)
 
     error_terakhir = None
-    for pakai_cookies in strategi:
-        if pakai_cookies:
-            print("[Info] Mencoba download memakai cookies.txt ...", flush=True)
-        try:
-            with YoutubeDL(buat_opts(folder_tujuan, progress_hook, pakai_cookies)) as ydl:
-                info = ydl.extract_info(url_video, download=True)
-                judul_video = info.get('title', 'Video')
+    jeda_ulang = 10
+    for percobaan in range(1, 4):
+        if percobaan > 1:
+            print(f"[Info] Download gagal karena error sementara. Mengulang percobaan {percobaan}/3 dalam {jeda_ulang} detik ...", flush=True)
+            time.sleep(jeda_ulang)
+            jeda_ulang *= 2
 
-            print(f"\n[Sukses] Berhasil mengunduh: '{judul_video}'", flush=True)
-            print(f"File disimpan di folder: '{os.path.abspath(folder_tujuan)}'", flush=True)
-            return
-        except Exception as e:
-            error_terakhir = e
-            pesan_error = str(e).lower()
-            cookies_bermasalah = '403' in pesan_error or 'cookie' in pesan_error
-            if pakai_cookies and cookies_bermasalah:
-                print("[Peringatan] Download dengan cookies gagal. Coba ulang tanpa cookies ...", flush=True)
-                continue
+        for pakai_cookies in strategi:
+            if pakai_cookies:
+                print("[Info] Mencoba download memakai cookies.txt ...", flush=True)
+            try:
+                with YoutubeDL(buat_opts(folder_tujuan, progress_hook, pakai_cookies)) as ydl:
+                    info = ydl.extract_info(url_video, download=True)
+                    judul_video = info.get('title', 'Video')
+
+                print(f"\n[Sukses] Berhasil mengunduh: '{judul_video}'", flush=True)
+                print(f"File disimpan di folder: '{os.path.abspath(folder_tujuan)}'", flush=True)
+                return
+            except Exception as e:
+                error_terakhir = e
+                pesan_error = str(e).lower()
+                cookies_bermasalah = '403' in pesan_error or 'cookie' in pesan_error
+                if pakai_cookies and cookies_bermasalah:
+                    print("[Peringatan] Download dengan cookies gagal. Coba ulang tanpa cookies ...", flush=True)
+                    continue
+                break
+
+        pesan_error = str(error_terakhir).lower()
+        if not any(kunci in pesan_error for kunci in KUNCI_ERROR_SEMENTARA):
             break
 
     print(f"\n[Gagal] Terjadi kesalahan saat mengunduh video: {error_terakhir}", flush=True)
