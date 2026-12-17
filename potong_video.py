@@ -64,6 +64,8 @@ AUTOCAPTION_ALIGN = _caption_cfg.get("align", "2")
 AUTOCAPTION_MARGIN_V = _caption_cfg.get("margin_v", "100")
 AUTOCAPTION_MARGIN_H = _caption_cfg.get("margin_h", "0")
 
+DURASI_MAX_DETIK = 180
+
 def dapatkan_data_momen(video_id):
     """Mengambil data URL video dan daftar momen berdasarkan ID Video dari SQLite"""
     conn = sqlite3.connect("database_konten.db")
@@ -154,15 +156,15 @@ def potong_dan_format_916(file_input, video_id, moment_id, waktu_start, waktu_se
                 baris4 = (baris4 + " " + word)[:13].strip() + "..."
             break
 
-    # 3. HITUNG DURASI DARI waktu_selesai - waktu_start, MAX 59 DETIK
+    # 3. HITUNG DURASI DARI waktu_selesai - waktu_start, MAKSIMAL 3 MENIT
     durasi_detik = hitung_durasi_dari_waktu(waktu_start, waktu_selesai)
     if durasi_detik <= 0:
-        durasi_detik = 59  # Fallback ke durasi standar
+        durasi_detik = DURASI_MAX_DETIK  # Fallback ke durasi standar
     
-    # BATASI DURASI MAX 59 DETIK (YouTube Shorts limit)
-    if durasi_detik > 59:
-        safe_print(f"   [Info] Durasi ({durasi_detik:.1f} detik) terlalu panjang, memotong ke 59 detik...")
-        durasi_detik = 59
+    # BATASI DURASI MAX 180 DETIK
+    if durasi_detik > DURASI_MAX_DETIK:
+        safe_print(f"   [Info] Durasi ({durasi_detik:.1f} detik) terlalu panjang, memotong ke {DURASI_MAX_DETIK} detik (3 menit)...")
+        durasi_detik = DURASI_MAX_DETIK
     
     # 4. STRUKTUR FILTER TEXT FFMPEG JUMBO
     base_text_filter = (
@@ -319,8 +321,8 @@ def hitung_durasi_dari_waktu(waktu_start, waktu_selesai):
     """Menghitung durasi dalam detik dari waktu_start ke waktu_selesai"""
     # Handle NULL/None dari database (record lama sebelum migrasi)
     if waktu_selesai is None:
-        safe_print("   [Info] waktu_selesai tidak tersedia (NULL), menggunakan durasi default 59 detik")
-        return 59
+        safe_print(f"   [Info] waktu_selesai tidak tersedia (NULL), menggunakan durasi default {DURASI_MAX_DETIK} detik")
+        return DURASI_MAX_DETIK
     try:
         # Parse waktu format HH:MM:SS
         parts_start = waktu_start.split(':')
@@ -336,11 +338,11 @@ def hitung_durasi_dari_waktu(waktu_start, waktu_selesai):
             durasi = end_detik - start_detik
             return max(durasi, 1)  # Minimal 1 detik
         else:
-            safe_print("   [Info] Format waktu tidak valid, menggunakan durasi default 59 detik")
-            return 59  # Fallback
+            safe_print(f"   [Info] Format waktu tidak valid, menggunakan durasi default {DURASI_MAX_DETIK} detik")
+            return DURASI_MAX_DETIK  # Fallback
     except Exception as e:
-        safe_print(f"   [Info] Gagal hitung durasi ({e}), menggunakan default 59 detik")
-        return 59  # Fallback
+        safe_print(f"   [Info] Gagal hitung durasi ({e}), menggunakan default {DURASI_MAX_DETIK} detik")
+        return DURASI_MAX_DETIK  # Fallback
 
 
 # --- Alur Utama Program ---

@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-NurClipper is a web-based automation platform that transforms long YouTube videos/podcasts into YouTube Shorts (9:16 vertical, max 59s) and uploads them to YouTube and Facebook Reels. Pipeline: **Input URL → Analisa AI (Gemini) → Download (yt-dlp) → Potong (FFmpeg) → Upload (YouTube API) / Facebook Reels API**.
+NurClipper is a web-based automation platform that transforms long YouTube videos/podcasts into short clips (9:16 vertical, max 3 minutes / 180s) and uploads them to YouTube and Facebook Reels. Pipeline: **Input URL → Analisa AI (Gemini) → Download (yt-dlp) → Potong (FFmpeg) → Upload (YouTube API) / Facebook Reels API**.
 
 ## Tech Stack
 

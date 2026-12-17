@@ -36,6 +36,9 @@ if len(sys.argv) < 2:
 
 url_video = sys.argv[1]
 
+DURASI_MIN_DETIK = 30
+DURASI_MAX_DETIK = 180
+
 # 3. Definisikan struktur JSON menggunakan Pydantic
 class MomentTerbaik(BaseModel):
     waktu_start: str = Field(
@@ -46,7 +49,7 @@ class MomentTerbaik(BaseModel):
     waktu_selesai: str = Field(
         description="Waktu AKHIR natural momen dalam format hh:mm:ss (contoh: '00:09:02'). "
                     "HARUS persis sama dengan timestamp yang ADA di transkrip. "
-                    "Momen harus berdurasi 30-59 detik dari waktu_start. "
+                    f"Momen harus berdurasi {DURASI_MIN_DETIK}-{DURASI_MAX_DETIK} detik (maksimal 3 menit) dari waktu_start. "
                     "Berakhir di AKHIR kalimat/respons natural, JANGAN potong di tengah kalimat."
     )
     teks_awal_momen: str = Field(
@@ -227,7 +230,7 @@ def simpan_ke_sqlite(video_url, json_data_string):
                 deskripsi_final = f"[{kategori}] {deskripsi_final}"
             
             waktu_start = moment.get("waktu_start", "00:00:00")
-            waktu_selesai = moment.get("waktu_selesai") or hitung_waktu_selesai(waktu_start, durasi_detik=59)
+            waktu_selesai = moment.get("waktu_selesai") or hitung_waktu_selesai(waktu_start, durasi_detik=DURASI_MAX_DETIK)
             
             cursor.execute('''
                 INSERT INTO moments (video_id, waktu_start, waktu_selesai, judul_menarik, hashtag_terbaik, deskripsi_pendek, is_selected, is_uploaded)
@@ -250,7 +253,7 @@ def simpan_ke_sqlite(video_url, json_data_string):
 
 
 # Fungsi Bantu: Hitung waktu_selesai dari waktu_start + durasi
-def hitung_waktu_selesai(waktu_start, durasi_detik=59):
+def hitung_waktu_selesai(waktu_start, durasi_detik=DURASI_MAX_DETIK):
     """Menghitung waktu_selesai dari waktu_start + durasi detik"""
     try:
         from datetime import datetime, timedelta
@@ -270,9 +273,9 @@ def hitung_waktu_selesai(waktu_start, durasi_detik=59):
             waktu_selesai = dummy_end.strftime("%H:%M:%S")
             return waktu_selesai
         else:
-            return "00:00:59"  # Fallback
+            return "00:03:00"  # Fallback
     except Exception:
-        return "00:00:59"  # Fallback jika ada error
+        return "00:03:00"  # Fallback jika ada error
 
 # Fungsi Bantu: Konversi HH:MM:SS ke detik
 def hhmmss_ke_detik(timestamp_str):
@@ -287,7 +290,7 @@ def detik_ke_hhmmss(detik):
     return f"{h:02d}:{m:02d}:{s:02d}"
 
 def validasi_dan_snap_timestamp(daftar_moment, transcript_list):
-    """Snap setiap timestamp ke transkrip dan validasi durasi 30-59 detik"""
+    """Snap setiap timestamp ke transkrip dan validasi durasi 30-180 detik"""
     if not transcript_list:
         return daftar_moment
 
@@ -311,32 +314,32 @@ def validasi_dan_snap_timestamp(daftar_moment, transcript_list):
 
     for moment in daftar_moment:
         start_detik = hhmmss_ke_detik(moment.get("waktu_start", "00:00:00"))
-        end_detik = hhmmss_ke_detik(moment.get("waktu_selesai", detik_ke_hhmmss(start_detik + 59)))
+        end_detik = hhmmss_ke_detik(moment.get("waktu_selesai", detik_ke_hhmmss(start_detik + DURASI_MAX_DETIK)))
 
         # Snap start ke timestamp transkrip terdekat (mundur)
         start_detik = snap_ke_bawah(start_detik)
 
         # Snap end ke timestamp transkrip terdekat (mundur)
-        # Pastikan end >= start + 30
-        min_end = start_detik + 30
+        # Pastikan end >= start + durasi minimum
+        min_end = start_detik + DURASI_MIN_DETIK
         if end_detik < min_end:
             end_detik = min_end
         end_detik = snap_ke_bawah(end_detik)
         if end_detik <= start_detik:
-            end_detik = start_detik + 30
+            end_detik = start_detik + DURASI_MIN_DETIK
 
-        # Validasi durasi 30-59
+        # Validasi durasi 30-180
         durasi = end_detik - start_detik
-        if durasi > 59:
-            end_detik = start_detik + 59
+        if durasi > DURASI_MAX_DETIK:
+            end_detik = start_detik + DURASI_MAX_DETIK
             end_detik = snap_ke_bawah(end_detik)
             if end_detik <= start_detik:
-                end_detik = start_detik + 59
-        elif durasi < 30:
-            end_detik = start_detik + 30
+                end_detik = start_detik + DURASI_MAX_DETIK
+        elif durasi < DURASI_MIN_DETIK:
+            end_detik = start_detik + DURASI_MIN_DETIK
             end_detik = snap_ke_atas(end_detik)
-            if end_detik - start_detik > 59:
-                end_detik = start_detik + 59
+            if end_detik - start_detik > DURASI_MAX_DETIK:
+                end_detik = start_detik + DURASI_MAX_DETIK
 
         moment["waktu_start"] = detik_ke_hhmmss(start_detik)
         moment["waktu_selesai"] = detik_ke_hhmmss(end_detik)
@@ -363,7 +366,7 @@ Anda adalah VIRAL CONTENT STRATEGIST kelas dunia yang telah membantu ratusan cha
 Link: {url_video}
 
 === MISI ANDA ===
-Analisis transkrip di atas dan temukan 8-15 momen PALING BERPOTENSI VIRAL untuk dijadikan YouTube Shorts berdurasi 30-59 detik.
+Analisis transkrip di atas dan temukan 8-15 momen PALING BERPOTENSI VIRAL untuk dijadikan klip video berdurasi {DURASI_MIN_DETIK}-{DURASI_MAX_DETIK} detik (maksimal 3 menit).
 
 === KRITERIA SELEKSI MOMEN (WAJIB DIPENUHI) ===
 Pilih HANYA momen yang memenuhi minimal 2 kriteria berikut:
@@ -409,14 +412,14 @@ Deskripsi BAIK: "Ekspresi panik Arief Didu ini bikin semua orang ngakak Dia sama
 SETIAP `waktu_start` dan `waktu_selesai` HARUS PERSIS SAMA dengan timestamp yang ADA di transkrip.
 CARA CEK: Lihat daftar timestamp di transkrip (contoh: [00:08:04]), pastikan waktu yang kamu tulis
 benar-benar muncul di baris transkrip. JANGAN MEMBUAT TIMESTAMP SENDIRI.
-`waktu_selesai` harus 30-59 detik dari `waktu_start` dan berada di AKHIR kalimat natural.
+`waktu_selesai` harus {DURASI_MIN_DETIK}-{DURASI_MAX_DETIK} detik (maksimal 3 menit) dari `waktu_start` dan berada di AKHIR kalimat natural.
 
 === VERIFIKASI KUALITAS (lakukan sebelum mengumpulkan output) ===
 Untuk setiap momen yang kamu pilih, tanyakan pada dirimu sendiri:
 1. Apakah `waktu_start` dan `waktu_selesai` benar-benar ADA di transkrip? (WAJIB)
 2. Apakah judul mencerminkan apa yang SEBENARNYA terjadi di momen itu? (WAJIB)
 3. Apakah momen ini bisa viral tanpa konteks tambahan?
-4. Apakah durasi 30-59 detik? Jika kurang, perpanjang; jika lebih, potong.
+4. Apakah durasi {DURASI_MIN_DETIK}-{DURASI_MAX_DETIK} detik (maksimal 3 menit)? Jika kurang, perpanjang; jika lebih, potong.
 HANYA kumpulkan momen yang lolos semua cek di atas.
 
 === INSTRUKSI TEKNIS ===

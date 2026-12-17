@@ -32,7 +32,7 @@
 - **Batch processing** untuk multiple video sekaligus
 - **Auto-caption** dengan Whisper AI (opsional)
 - **Format Shorts** (9:16) otomatis dengan FFmpeg
-- **Durasi maksimal 59 detik** untuk YouTube Shorts
+- **Durasi maksimal 3 menit (180 detik)** untuk setiap klip hasil potongan
 
 ### 🌐 **Modern Web Interface**
 - **SPA (Single Page Application)** dengan navigasi mulus
@@ -300,10 +300,10 @@ Tabel `moments` memiliki kolom berikut:
 3. Video akan diupload dengan metadata optimal
 4. Atau jadwalkan upload di halaman Schedule
 
-**Catatan Video Duration (V2.1.0+):**
-- Durasi video Shorts dibatasi maksimal **59 detik**
-- Jika hasil analisa menghasilkan durasi > 59 detik, sistem otomatis memotong ke 59 detik
-- Timestamp `waktu_selesai` dihitung otomatis dari `waktu_start` + 59 detik
+**Catatan Durasi Video (maksimal 3 menit):**
+- Durasi klip hasil potongan dibatasi maksimal **3 menit (180 detik)**
+- Jika hasil analisa menghasilkan durasi > 3 menit, sistem otomatis memotong ke 3 menit
+- Timestamp `waktu_selesai` dari analisa Gemini dipakai sebagai acuan durasi (fallback: `waktu_start` + 180 detik)
 
 ### 5. Upload ke Facebook Reels (Opsional)
 1. Pastikan sudah mengatur Facebook di Settings (lihat Setup Facebook Reels)
@@ -588,7 +588,7 @@ pip install -r requirements.txt
 
 ### ⚠️ Catatan Penting
 
-1. **Durasi YouTube Shorts**: YouTube membatasi durasi Shorts maksimal 60 detik. Kita menggunakan 59 detik untuk memberikan buffer.
+1. **Durasi klip**: Batas potongan saat ini adalah 3 menit (180 detik). YouTube hanya menganggap video ≤ 60 detik sebagai Shorts; klip lebih panjang diunggah sebagai video biasa.
 2. **Token YouTube**: Jika login ulang diperlukan, hapus `token.pickle` lalu login lagi.
 3. **Database Migration**: Server otomatis menambah kolom `waktu_selesai` saat startup.
 4. **Encoding Windows**: Jika ada error encoding, pastikan Python versi 3.7+ digunakan.
